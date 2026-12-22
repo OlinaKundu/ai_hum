@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Humanizer</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">H</div>
+        <div>
+          <h1>Humanizer</h1>
+          <p class="tagline">Remove AI-writing tells while keeping your facts, quotes, and voice intact.</p>
+        </div>
+      </div>
+      <div class="provider-badge" id="providerBadge" title="Active LLM provider">
+        <span class="dot"></span>
+        <span id="providerName">provider: ...</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="controls card">
+        <div class="controls-row">
+          <div class="control">
+            <label for="mode">Mode</label>
+            <select id="mode">
+              <option value="rewrite" selected>Rewrite</option>
+              <option value="rewrite_explain">Rewrite + notes</option>
+              <option value="review">Review only</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="tone">Tone</label>
+            <select id="tone">
+              <option value="casual">Casual</option>
+              <option value="neutral" selected>Neutral</option>
+              <option value="professional">Professional</option>
+              <option value="academic">Academic</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="strength">Strength</label>
+            <select id="strength">
+              <option value="light">Light</option>
+              <option value="medium" selected>Medium</option>
+              <option value="heavy">Heavy</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="length">Length</label>
+            <select id="length">
+              <option value="shorter">Shorter</option>
+              <option value="same" selected>Same</option>
+              <option value="longer">Longer</option>
+            </select>
+          </div>
+          <div class="control control-actions">
+            <label class="invisible">Actions</label>
+            <div class="actions-row">
+              <button id="previewBtn" class="btn small ghost-bordered" type="button" title="Preview sections and adjust per-section strength before rewriting">Preview sections</button>
+              <button id="humanizeBtn" class="btn primary" type="button">
+                <span class="btn-label">Humanize</span>
+              </button>
+              <button id="cancelBtn" class="btn" type="button" hidden>Cancel</button>
+              <button id="clearBtn" class="btn ghost" type="button">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="options-strip">
+          <label class="audit-toggle" for="auditPass">
+            <input type="checkbox" id="auditPass">
+            <span>Second pass on remaining AI-sounding patterns</span>
+          </label>
+        </div>
+
+        <details class="voice-drawer" id="voiceDrawer">
+          <summary>
+            <span>Match my voice <span class="optional-tag">(optional)</span></span>
+            <span class="voice-summary-meta" id="voiceSummaryMeta">Paste 2–3 paragraphs of your own writing (style only)</span>
+          </summary>
+          <div class="voice-body">
+            <textarea
+              id="voiceSample"
+              class="voice-input"
+              placeholder="Paste 2–3 paragraphs of your own writing. Imitates only style (rhythm, word choice, formality, paragraph openings) — never copies content or facts."
+              spellcheck="false"
+            ></textarea>
+            <div class="voice-foot">
+              <span class="foot-note">When empty, falls back to the Tone setting above. Max 1,500 chars to stay within the TPM budget.</span>
+              <span class="foot-right" id="voiceChars">0 / 1,500 chars</span>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="workspace">
+        <div class="panel card" id="originalPanel">
+          <div class="panel-head">
+            <div>
+              <h2>Original</h2>
+              <p class="panel-sub">Paste text or upload / drop a PDF file.</p>
+            </div>
+            <div class="panel-head-right">
+              <div class="meta" id="inputMeta">0 words</div>
+              <input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden>
+              <button id="uploadPdfBtn" class="btn small ghost-bordered" type="button">Upload PDF</button>
+            </div>
+          </div>
+          <div class="pdf-bar" id="pdfBar" hidden>
+            <div class="pdf-bar-info">
+              <span class="pdf-name" id="pdfName">document.pdf</span>
+              <span class="pdf-pages-meta" id="pdfPagesMeta"></span>
+            </div>
+            <div class="pdf-bar-controls">
+              <label for="pdfPagesInput" class="pdf-pages-label">Pages</label>
+              <input id="pdfPagesInput" class="pdf-pages-input" type="text" placeholder="e.g. 1-2, 4" autocomplete="off">
+              <button id="pdfReloadBtn" class="btn small" type="button">Load</button>
+              <button id="pdfDismissBtn" class="btn small ghost" type="button" title="Hide PDF bar" aria-label="Hide PDF bar">×</button>
+            </div>
+          </div>
+          <textarea id="inputText" placeholder="Paste your text here, or drop a .pdf file..." spellcheck="false"></textarea>
+          <div class="drop-overlay" aria-hidden="true">Drop PDF to extract text</div>
+          <div class="panel-foot">
+            <div class="foot-note" id="cleanupNote"></div>
+            <div class="foot-right" id="inputChars">0 / 100,000 chars</div>
+          </div>
+        </div>
+
+        <div class="panel card">
+          <div class="panel-head">
+            <div>
+              <h2 id="outputHeading">Humanized</h2>
+              <p class="panel-sub" id="outputSub">The rewritten version will appear here.</p>
+            </div>
+            <div class="panel-head-right">
+              <div class="meta" id="outputMeta">0 words</div>
+              <button id="useAsInputBtn" class="btn small ghost-bordered" type="button" disabled title="Copy this rewrite back into Original for another pass">Use as input</button>
+              <button id="downloadPdfBtn" class="btn small ghost-bordered" type="button" disabled title="Compile and download as PDF">Download PDF</button>
+              <button id="copyBtn" class="btn small" type="button" disabled>Copy</button>
+            </div>
+          </div>
+          <textarea id="outputText" placeholder="Your humanized text will appear here..." readonly spellcheck="false"></textarea>
+          <div class="panel-foot">
+            <div class="foot-note" id="statusNote">Ready.</div>
+            <div class="foot-right" id="outputChars">0 chars</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="progress-card card" id="progressSection" hidden aria-live="polite">
+        <div class="progress-head">
+          <div>
+            <h2 id="progressTitle">Progress</h2>
+            <p class="panel-sub" id="progressSub"></p>
+          </div>
+          <div class="progress-actions">
+            <button id="retryFailedBtn" class="btn small primary" type="button" hidden>Retry failed</button>
+            <button id="resumeBtn" class="btn small" type="button" hidden>Resume remaining</button>
+          </div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="preservation-warnings" id="preservationWarnings" hidden></div>
+        <div class="chunk-list" id="chunkList"></div>
+      </section>
+
+      <section class="notes card" id="notesSection" hidden aria-labelledby="notesHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="notesHeading">Editor notes</h2>
+            <p class="panel-sub">The most useful changes made in this pass.</p>
+          </div>
+        </div>
+        <ul id="notesList" class="notes-list"></ul>
+      </section>
+
+      <section class="stats card" aria-labelledby="statsHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="statsHeading">Stats</h2>
+            <p class="panel-sub">Readability, sentence rhythm, and rule-based AI-tell counts before and after.</p>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat">
+            <div class="stat-label">AI tells detected</div>
+            <div class="stat-values">
+              <span class="stat-before" id="statTellsBefore">0</span>
+              <span class="stat-arrow">→</span>
+              <span class="stat-after" id="statTellsAfter">-</span>
+            </div>
+            <div class="stat-caption" id="statTellsCaption">rule-based scan (strong + weak)</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Avg. sentence length</div>
+            <div class="stat-values">
+              <span class="stat-before" id="statAvgBefore">-</span>
+              <span class="stat-arrow">→</span>
+              <span class="stat-after" id="statAvgAfter">-</span>
+            </div>
+            <div class="stat-caption">words per sentence</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Sentence variation</div>
+            <div class="stat-values">
+              <span class="stat-before" id="statVarBefore">-</span>
+              <span class="stat-arrow">→</span>
+              <span class="stat-after" id="statVarAfter">-</span>
+            </div>
+            <div class="stat-caption">std. deviation (higher = varied)</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Flesch reading ease</div>
+            <div class="stat-values">
+              <span class="stat-before" id="statFleschBefore">-</span>
+              <span class="stat-arrow">→</span>
+              <span class="stat-after" id="statFleschAfter">-</span>
+            </div>
+            <div class="stat-caption">higher = easier to read</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Word count</div>
+            <div class="stat-values">
+              <span class="stat-before" id="statWordsBefore">-</span>
+              <span class="stat-arrow">→</span>
+              <span class="stat-after" id="statWordsAfter">-</span>
+            </div>
+            <div class="stat-caption">total words</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="patterns card" aria-labelledby="patternsHeading">
+        <div class="section-head patterns-head">
+          <div>
+            <h2 id="patternsHeading">Patterns spotted</h2>
+            <p class="panel-sub">Instant rule-based check (ignores quotes and code). Not an AI detector.</p>
+          </div>
+          <div class="diff-legend">
+            <span class="legend-item"><span class="swatch swatch-strong"></span>Strong tell</span>
+            <span class="legend-item"><span class="swatch swatch-weak"></span>Weak alone</span>
+          </div>
+        </div>
+        <div id="patternsOutput" class="patterns-output empty">Paste text above to scan for common AI-writing patterns.</div>
+      </section>
+
+      <section class="diff card" id="diffSection" aria-labelledby="diffHeading">
+        <div class="section-head diff-head">
+          <div>
+            <h2 id="diffHeading">What changed</h2>
+            <p class="panel-sub">Added words are highlighted. Removed words are struck through.</p>
+          </div>
+          <div class="diff-legend">
+            <span class="legend-item"><span class="swatch swatch-del"></span>Removed</span>
+            <span class="legend-item"><span class="swatch swatch-add"></span>Added</span>
+          </div>
+        </div>
+        <div id="diffOutput" class="diff-output empty">Run Humanize to see a highlighted diff.</div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Cleanup, pattern checks, stats, PDF extraction, and LaTeX PDF export run locally. Rewriting uses <strong>Groq</strong>. Pattern guide adapted from <a href="https://github.com/blader/humanizer" target="_blank" rel="noreferrer">blader/humanizer</a> (MIT).</p>
+    </footer>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
