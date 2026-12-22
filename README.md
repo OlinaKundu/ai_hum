@@ -1,6 +1,7 @@
 # Humanizer
 
 Live Deployed App: https://aihum.vercel.app
+
 A local web app that rewrites stiff, AI-sounding text so it reads more naturally—without changing your facts, quotes, references, equations, or tables.
 
 It uses **Groq** for rewriting and review, paired with local deterministic cleanup, an AI-writing pattern scanner, PDF text extraction (`unpdf`), and PDF-only export via LaTeX (`xelatex`). Your API key stays on the server.
