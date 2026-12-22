@@ -342,13 +342,22 @@ app.get("*", (_req, res) => {
   res.sendFile(path.join(ROOT, "public", "index.html"));
 });
 
-const port = Number(process.env.PORT) || 3000;
-const host = process.env.HOST || "127.0.0.1";
-app.listen(port, host, () => {
-  const limits = getLimits();
-  console.log(`Humanizer running at http://${host}:${port}`);
-  console.log(`Provider: ${getProviderName()}`);
-  console.log(
-    `Limits: MAX_INPUT_CHARS=${limits.maxInputChars}, CHUNK_CHARS=${limits.chunkChars}, GROQ_TPM_LIMIT=${limits.groqTpmLimit}`
-  );
-});
+const isDirectRun =
+  !process.env.VERCEL &&
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === __filename;
+
+if (isDirectRun) {
+  const port = Number(process.env.PORT) || 3000;
+  const host = process.env.HOST || "127.0.0.1";
+  app.listen(port, host, () => {
+    const limits = getLimits();
+    console.log(`Humanizer running at http://${host}:${port}`);
+    console.log(`Provider: ${getProviderName()}`);
+    console.log(
+      `Limits: MAX_INPUT_CHARS=${limits.maxInputChars}, CHUNK_CHARS=${limits.chunkChars}, GROQ_TPM_LIMIT=${limits.groqTpmLimit}`
+    );
+  });
+}
+
+export default app;
